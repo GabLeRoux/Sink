@@ -1,61 +1,39 @@
-import { LinkSchema } from '@@/schemas/link'
+import { defineHandler, defineRouteMeta } from 'nitro'
+import { setResponseStatus } from 'nitro/h3'
 
+import { CreateLinkSchema } from '#shared/schemas/link'
+
+import { saveNewLink } from '../../utils/link-processing'
+import { parseValidatedBody } from '../../utils/validation'
+
+// Nitro's defineRouteMeta extractor only supports static literals; request body
+// schemas are injected into /_docs/openapi.json by server/middleware/0.openapi.ts.
 defineRouteMeta({
   openAPI: {
-    description: 'Create a new short link',
-    requestBody: {
-      required: true,
-      content: {
-        'application/json': {
-          // Need: https://github.com/nitrojs/nitro/issues/2974
-          schema: {
-            type: 'object',
-            required: ['url'],
-            properties: {
-              url: {
-                type: 'string',
-                description: 'The URL to shorten',
-              },
-            },
+    $global: {
+      components: {
+        securitySchemes: {
+          bearerAuth: {
+            type: 'http',
+            scheme: 'bearer',
+            description: 'Use SINK_SITE_TOKEN as the bearer token',
           },
         },
       },
     },
+    description: 'Create a new short link',
+    security: [{ bearerAuth: [] }],
+    requestBody: {
+      required: true,
+      content: { 'application/json': {} },
+    },
   },
 })
 
-export default eventHandler(async (event) => {
-  const link = await readValidatedBody(event, LinkSchema.parse)
+export default defineHandler(async (event) => {
+  const link = await parseValidatedBody(event, CreateLinkSchema)
+  const response = await saveNewLink(event, link)
 
-  const { caseSensitive } = useRuntimeConfig(event)
-
-  if (!caseSensitive) {
-    link.slug = link.slug.toLowerCase()
-  }
-
-  const { cloudflare } = event.context
-  const { KV } = cloudflare.env
-  const existingLink = await KV.get(`link:${link.slug}`)
-  if (existingLink) {
-    throw createError({
-      status: 409, // Conflict
-      statusText: 'Link already exists',
-    })
-  }
-
-  else {
-    const expiration = getExpiration(event, link.expiration)
-
-    await KV.put(`link:${link.slug}`, JSON.stringify(link), {
-      expiration,
-      metadata: {
-        expiration,
-        url: link.url,
-        comment: link.comment,
-      },
-    })
-    setResponseStatus(event, 201)
-    const shortLink = `${getRequestProtocol(event)}://${getRequestHost(event)}/${link.slug}`
-    return { link, shortLink }
-  }
+  setResponseStatus(event, 201)
+  return response
 })

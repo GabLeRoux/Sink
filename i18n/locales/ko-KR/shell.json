@@ -1,0 +1,57 @@
+{
+  "layouts": {
+    "footer": {
+      "social": {
+        "email": "이메일",
+        "telegram": "텔레그램",
+        "blog": "블로그",
+        "twitter": "트위터",
+        "mastodon": "마스토돈",
+        "github": "GitHub"
+      }
+    },
+    "header": {
+      "select_language": "언어 선택",
+      "toggle_menu_aria_label": "메뉴 전환"
+    },
+    "links": {
+      "documentation": "문서",
+      "api_reference": "API 레퍼런스",
+      "documentation_aria_label": "Sink 문서 열기(새 탭에서 열림)",
+      "resources_aria_label": "리소스",
+      "skip_to_content": "주요 콘텐츠로 건너뛰기",
+      "home_aria_label": "홈",
+      "github_aria_label": "GitHub의 Sink"
+    }
+  },
+  "nav": {
+    "links": "링크",
+    "analysis": "분석",
+    "realtime": "실시간",
+    "check": "점검",
+    "migrate": "가져오기/내보내기"
+  },
+  "sidebar": {
+    "subtitle": "링크 단축기",
+    "management": "링크 관리",
+    "analytics": "통계",
+    "maintenance": "유지 관리",
+    "import": "가져오기",
+    "export": "내보내기",
+    "coffee": "커피 한 잔 사주기",
+    "github": "GitHub",
+    "releases": "릴리스",
+    "stars": "스타",
+    "update": "새 버전 {version}을(를) 사용할 수 있습니다 (현재: {current})",
+    "pair": {
+      "action": "모바일 앱 연결",
+      "title": "모바일 앱 연결",
+      "description": "Sink 모바일 앱에서 이 QR 코드를 스캔하면 자동으로 연결됩니다.",
+      "warning_title": "Site Token이 포함되어 있습니다",
+      "warning_description": "이 QR 코드를 가진 사람은 이 인스턴스의 링크를 관리할 수 있습니다. 본인 기기에서만 스캔하세요.",
+      "qr_label": "모바일 앱 연결 QR 코드",
+      "copy_uri": "연결 링크 복사",
+      "copied": "연결 링크가 복사되었습니다"
+    }
+  }
+}

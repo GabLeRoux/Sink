@@ -1,0 +1,25 @@
+{
+  "common": {
+    "i18n": "Mehrsprachigkeit",
+    "abbreviations": "De",
+    "current_language": "Deutsch",
+    "try_again": "Erneut versuchen",
+    "cancel": "Abbrechen",
+    "continue": "Weiter",
+    "close": "Schließen",
+    "save": "Speichern",
+    "edit": "Bearbeiten",
+    "delete": "Löschen",
+    "delete_success": "Erfolgreich gelöscht!",
+    "search": "Suchen"
+  },
+  "theme": {
+    "toggle": "Theme wechseln",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "system": "System",
+    "chart_palette": "Diagrammpalette",
+    "chart_effect": "Diagrammeffekte",
+    "effect_off": "Aus"
+  }
+}

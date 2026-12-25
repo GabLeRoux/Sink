@@ -1,7 +1,33 @@
 {
-  // https://nuxt.com/docs/guide/concepts/typescript
-  "extends": "./.nuxt/tsconfig.json",
   "compilerOptions": {
-    "types": ["@cloudflare/vitest-pool-workers"]
-  }
+    "target": "ES2024",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "paths": {
+      "@/*": ["./src/*"],
+      "#shared/*": ["./shared/*"]
+    },
+    "types": ["node", "vite-plus/client"]
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "server/**/*.ts",
+    "shared/**/*.ts",
+    "i18n/**/*.ts",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "cloudflare.config.ts",
+    "drizzle.config.ts",
+    ".cloudflare/types/index.d.ts"
+  ],
+  "exclude": ["node_modules", ".output", ".cloudflare/output", "app", "docs", "extension", "tests"]
 }

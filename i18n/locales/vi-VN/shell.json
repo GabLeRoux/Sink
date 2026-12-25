@@ -1,0 +1,57 @@
+{
+  "layouts": {
+    "footer": {
+      "social": {
+        "email": "Email",
+        "telegram": "Telegram",
+        "blog": "Blog",
+        "twitter": "Twitter",
+        "mastodon": "Mastodon",
+        "github": "GitHub"
+      }
+    },
+    "header": {
+      "select_language": "Chọn ngôn ngữ",
+      "toggle_menu_aria_label": "Mở hoặc đóng menu"
+    },
+    "links": {
+      "documentation": "Tài liệu",
+      "api_reference": "Tham chiếu API",
+      "documentation_aria_label": "Mở tài liệu Sink (mở trong thẻ mới)",
+      "resources_aria_label": "Tài nguyên",
+      "skip_to_content": "Chuyển đến nội dung chính",
+      "home_aria_label": "Trang chủ",
+      "github_aria_label": "Sink trên GitHub"
+    }
+  },
+  "nav": {
+    "links": "Liên kết",
+    "analysis": "Phân tích",
+    "realtime": "Thời gian thực",
+    "check": "Check",
+    "migrate": "Nhập/Xuất"
+  },
+  "sidebar": {
+    "subtitle": "Rút gọn liên kết",
+    "management": "Quản lý liên kết",
+    "analytics": "Thống kê",
+    "maintenance": "Bảo trì",
+    "import": "Nhập",
+    "export": "Xuất",
+    "coffee": "Mua cho tôi một ly cà phê",
+    "github": "GitHub",
+    "releases": "Bản phát hành",
+    "stars": "Stars",
+    "update": "Phiên bản mới {version} có sẵn (hiện tại: {current})",
+    "pair": {
+      "action": "Ghép nối ứng dụng di động",
+      "title": "Ghép nối ứng dụng di động",
+      "description": "Quét mã QR này trong ứng dụng di động Sink để kết nối tự động.",
+      "warning_title": "Chứa Site Token của bạn",
+      "warning_description": "Bất kỳ ai có mã QR này đều có thể quản lý liên kết trên phiên bản này. Chỉ quét trên thiết bị của bạn.",
+      "qr_label": "Mã QR ghép nối ứng dụng di động",
+      "copy_uri": "Sao chép liên kết ghép nối",
+      "copied": "Đã sao chép liên kết ghép nối"
+    }
+  }
+}

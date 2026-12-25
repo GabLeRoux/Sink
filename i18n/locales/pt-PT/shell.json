@@ -1,0 +1,57 @@
+{
+  "layouts": {
+    "footer": {
+      "social": {
+        "email": "Email",
+        "telegram": "Telegram",
+        "blog": "Blog",
+        "twitter": "Twitter",
+        "mastodon": "Mastodon",
+        "github": "GitHub"
+      }
+    },
+    "header": {
+      "select_language": "Escolher idioma",
+      "toggle_menu_aria_label": "Abrir ou fechar o menu"
+    },
+    "links": {
+      "documentation": "Documentação",
+      "api_reference": "Referência da API",
+      "documentation_aria_label": "Abrir a documentação do Sink (abre num novo separador)",
+      "resources_aria_label": "Recursos",
+      "skip_to_content": "Ir para o conteúdo principal",
+      "home_aria_label": "Início",
+      "github_aria_label": "Sink no GitHub"
+    }
+  },
+  "nav": {
+    "links": "Links",
+    "analysis": "Análise",
+    "realtime": "Tempo Real",
+    "check": "Check",
+    "migrate": "Importar/Exportar"
+  },
+  "sidebar": {
+    "subtitle": "Encurtador de links",
+    "management": "Gestão de ligações",
+    "analytics": "Estatísticas",
+    "maintenance": "Manutenção",
+    "import": "Importar",
+    "export": "Exportar",
+    "coffee": "Paga-me um café",
+    "github": "GitHub",
+    "releases": "Versões",
+    "stars": "Estrelas",
+    "update": "Nova versão {version} disponível (atual: {current})",
+    "pair": {
+      "action": "Emparelhar app móvel",
+      "title": "Emparelhar app móvel",
+      "description": "Leia este código QR na aplicação móvel Sink para ligar automaticamente.",
+      "warning_title": "Contém o seu Site Token",
+      "warning_description": "Qualquer pessoa com este código QR pode gerir ligações nesta instância. Leia apenas nos seus próprios dispositivos.",
+      "qr_label": "Código QR de emparelhamento móvel",
+      "copy_uri": "Copiar ligação de emparelhamento",
+      "copied": "Ligação de emparelhamento copiada"
+    }
+  }
+}

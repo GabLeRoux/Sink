@@ -1,0 +1,45 @@
+import type { Link } from '#shared/schemas/link'
+
+export type { Link }
+
+export type LinkUpdateType = 'create' | 'edit' | 'delete'
+
+export interface LinkSearchItem {
+  slug: string
+  url: string
+  domain?: string
+  comment?: string
+  tags?: string[]
+}
+
+// Form data derived from Link, with standard Date for expiration and required strings for optional fields
+type LinkFormFields = Omit<
+  Link,
+  'id' | 'createdAt' | 'updatedAt' | 'expiration' | 'geo' | 'tags'
+> & {
+  expiration: Date | undefined
+  geo: { country: string; url: string }[]
+}
+
+export type LinkFormData = {
+  [K in keyof LinkFormFields]-?: [string] extends [NonNullable<LinkFormFields[K]>]
+    ? string
+    : LinkFormFields[K]
+}
+
+export interface LinkListResponse {
+  links: Link[]
+  cursor: string
+  list_complete: boolean
+}
+
+export type LinkSortBy = 'newest' | 'oldest' | 'az' | 'za'
+export type LinkStatus = 'active' | 'expired' | 'all'
+
+/** Sentinel owner filter value meaning "links with no owner", admin-only. */
+export const UNASSIGNED_OWNER = '__unassigned__'
+
+export interface LinkOwner {
+  email: string | null
+  count: number
+}

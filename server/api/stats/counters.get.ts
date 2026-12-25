@@ -1,19 +1,12 @@
-import type { H3Event } from 'h3'
-import { QuerySchema } from '@@/schemas/query'
+import { defineHandler } from 'nitro'
+import { getValidatedQuery } from 'nitro/h3'
 
-const { select } = SqlBricks
+import { QuerySchema } from '#shared/schemas/query'
 
-function query2sql(query: Query, event: H3Event): string {
-  const filter = query2filter(query)
-  const { dataset } = useRuntimeConfig(event)
-  // visitors did not consider sampling
-  const sql = select(`SUM(_sample_interval) as visits, COUNT(DISTINCT ${logsMap.ip}) as visitors, COUNT(DISTINCT ${logsMap.referer}) as referers`).from(dataset).where(filter)
-  appendTimeFilter(sql, query)
-  return sql.toString()
-}
+import { executeAnalyticsQuery } from '../../services/analytics/client'
+import { buildCountersQuery } from '../../services/analytics/queries'
 
-export default eventHandler(async (event) => {
-  const query = await getValidatedQuery(event, QuerySchema.parse)
-  const sql = query2sql(query, event)
-  return useWAE(event, sql)
+export default defineHandler(async (event) => {
+  const query = await getValidatedQuery(event, QuerySchema)
+  return executeAnalyticsQuery(event, await buildCountersQuery(query, event))
 })

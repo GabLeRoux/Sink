@@ -1,41 +1,71 @@
-import { destr } from 'destr'
+import { defineHandler, defineRouteMeta } from 'nitro'
+import type { H3Event } from 'nitro/h3'
+import { getValidatedQuery } from 'nitro/h3'
 import { z } from 'zod'
 
-export default eventHandler(async (event) => {
-  const url = (await getValidatedQuery(event, z.object({
-    url: z.string().url(),
-  }).parse)).url
-  const { cloudflare } = event.context
-  const { AI } = cloudflare.env
+import { APP_CONFIG } from '#shared/config/app'
 
-  if (AI) {
-    const { aiPrompt, aiModel } = useRuntimeConfig(event)
-    const { slugRegex } = useAppConfig(event)
-    const messages = [
-      { role: 'system', content: aiPrompt.replace('{slugRegex}', slugRegex.toString()) },
+import { getRuntimeConfig } from '../../config/runtime'
+import { normalizeSlug } from '../../services/link-store'
+import { type AiChatMessage, runAiJsonCompletion } from '../../utils/ai'
 
-      { role: 'user', content: 'https://www.cloudflare.com/' },
-      { role: 'assistant', content: '{"slug": "cloudflare"}' },
-
-      { role: 'user', content: 'https://github.com/nuxt-hub/' },
-      { role: 'assistant', content: '{"slug": "nuxt-hub"}' },
-
-      { role: 'user', content: 'https://sink.cool/' },
-      { role: 'assistant', content: '{"slug": "sink-cool"}' },
-
-      { role: 'user', content: 'https://github.com/ccbikai/sink' },
-      { role: 'assistant', content: '{"slug": "sink"}' },
-
+defineRouteMeta({
+  openAPI: {
+    description: 'Generate a slug using AI based on the URL',
+    security: [{ bearerAuth: [] }],
+    parameters: [
       {
-        role: 'user',
-        content: url,
+        name: 'url',
+        in: 'query',
+        required: true,
+        schema: { type: 'string', format: 'uri' },
+        description: 'The URL to generate a slug for',
       },
-    ]
-    // @ts-expect-error Workers AI is not typed
-    const { response } = await hubAI().run(aiModel, { messages })
-    return destr(response)
+    ],
+  },
+})
+
+function fallbackSlug(event: H3Event, url: string): string {
+  let source = 'link'
+
+  try {
+    const urlObj = new URL(url)
+    const pathSegments = urlObj.pathname.split('/').filter(Boolean)
+    source = pathSegments.at(-1) ?? urlObj.hostname
+  } catch {
+    source = 'link'
   }
-  else {
-    throw createError({ status: 501, statusText: 'AI not enabled' })
+
+  const sanitizedSlug =
+    source
+      .replace(/[^A-Z0-9-]/gi, '-')
+      .slice(0, 50)
+      .replace(/^-+|-+$/g, '') || 'link'
+
+  return normalizeSlug(event, sanitizedSlug)
+}
+
+export default defineHandler(async (event) => {
+  const { url } = await getValidatedQuery(event, z.object({ url: z.url() }))
+  const { aiPrompt } = getRuntimeConfig(event)
+  const { slugRegex } = APP_CONFIG
+
+  const messages: AiChatMessage[] = [
+    { role: 'system', content: aiPrompt.replace('{slugRegex}', slugRegex.toString()) },
+    { role: 'user', content: 'https://www.cloudflare.com/' },
+    { role: 'assistant', content: '{"slug": "cloudflare"}' },
+    { role: 'user', content: 'https://github.com/nuxt/' },
+    { role: 'assistant', content: '{"slug": "nuxt"}' },
+    { role: 'user', content: 'https://sink.cool/' },
+    { role: 'assistant', content: '{"slug": "sink-cool"}' },
+    { role: 'user', content: 'https://github.com/miantiao-me/sink' },
+    { role: 'assistant', content: '{"slug": "sink"}' },
+    { role: 'user', content: url },
+  ]
+
+  const result = await runAiJsonCompletion(event, messages, 'slug generation')
+  const slug = typeof result?.slug === 'string' ? result.slug.trim() : ''
+  return {
+    slug: slug ? normalizeSlug(event, slug) : fallbackSlug(event, url),
   }
 })

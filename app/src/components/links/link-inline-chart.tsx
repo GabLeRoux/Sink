@@ -1,0 +1,315 @@
+import { ArrowUpRight, RotateCw } from 'lucide-react-native'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
+
+import { CounterText } from '@/components/analytics/chart-text'
+import { VisitTrendChart } from '@/components/analytics/visit-trend-chart'
+import { BklitCard, CompactSegmented, SkeletonBox } from '@/components/ui'
+import { computeRangeWindow } from '@/lib/analytics/range'
+import { isSyntheticSearchId } from '@/lib/api/parsers'
+import {
+  APIError,
+  isAbortError,
+  ZERO_COUNTERS,
+  type LinkCounters,
+  type ViewDataPoint,
+} from '@/lib/api/types'
+import { buildChartPoints } from '@/lib/formatters'
+import { useI18n } from '@/lib/i18n/provider'
+import { useSession } from '@/lib/session/provider'
+import { useAppTheme } from '@/lib/theme/provider'
+import { BKLIT_RADIUS } from '@/lib/theme/tokens'
+
+import { SHORT_WINDOWS } from '../../../../shared/utils/analytics-range'
+
+type InlineWindow = `last${(typeof SHORT_WINDOWS)[number]}`
+
+type InlineChartState =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | {
+      status: 'ready'
+      swapping: boolean
+      counters: LinkCounters
+      views: ViewDataPoint[]
+    }
+
+interface LinkInlineChartProps {
+  linkId?: string
+  slug: string
+  lifetimeVisits?: number
+  refreshKey?: number
+  onOpenFullAnalytics: () => void
+}
+
+const INLINE_CHART_HEIGHT = 184
+
+/**
+ * Surfaces the link's live pulse inline with 24H / 7D / 30D switching
+ * and lifetime totals. Keeps the Skia canvas mounted across window changes
+ * so switching ranges never flashes or shifts layout.
+ */
+export const LinkInlineChart = memo(function LinkInlineChart({
+  linkId,
+  slug,
+  lifetimeVisits,
+  refreshKey = 0,
+  onOpenFullAnalytics,
+}: LinkInlineChartProps) {
+  const { api, handleAuthFailure } = useSession()
+  const { colors, chartTheme } = useAppTheme()
+  const { t } = useI18n()
+  const [windowKey, setWindowKey] = useState<InlineWindow>('last7d')
+  const [clockMs, setClockMs] = useState(() => Date.now())
+  const [state, setState] = useState<InlineChartState>({ status: 'loading' })
+
+  const stableId = linkId && !isSyntheticSearchId(linkId) ? linkId : undefined
+
+  useEffect(() => {
+    if (refreshKey > 0) setClockMs(Date.now())
+  }, [refreshKey])
+
+  const handleWindowChange = useCallback((next: InlineWindow) => {
+    setWindowKey(next)
+    setClockMs(Date.now())
+  }, [])
+
+  const range = useMemo(() => {
+    const now = new Date(clockMs)
+    return computeRangeWindow(windowKey, now, now, now)
+  }, [clockMs, windowKey])
+
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!api) return
+      setState((prev) =>
+        prev.status === 'ready' ? { ...prev, swapping: true } : { status: 'loading' },
+      )
+      try {
+        const [counterRows, viewRows] = await Promise.all([
+          api.counters({
+            ids: stableId ? [stableId] : undefined,
+            startAt: range.start,
+            endAt: range.end,
+            filters: stableId ? undefined : { slug },
+            signal,
+          }),
+          api.views({
+            id: stableId,
+            unit: range.unit,
+            startAt: range.start,
+            endAt: range.end,
+            filters: stableId ? undefined : { slug },
+            signal,
+          }),
+        ])
+        if (signal?.aborted) return
+        const first = counterRows[0]
+        setState({
+          status: 'ready',
+          swapping: false,
+          counters: first
+            ? {
+                visits: first.visits,
+                visitors: first.visitors,
+                referers: first.referers,
+              }
+            : ZERO_COUNTERS,
+          views: viewRows,
+        })
+      } catch (err) {
+        if (isAbortError(err)) return
+        if (err instanceof APIError && err.code === 'unauthorized') {
+          handleAuthFailure()
+          return
+        }
+        setState({
+          status: 'error',
+          message: t('detail.activity_load_error'),
+        })
+      }
+    },
+    [api, handleAuthFailure, range.end, range.start, range.unit, slug, stableId, t],
+  )
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void load(controller.signal)
+    return () => controller.abort()
+  }, [load])
+
+  const points = useMemo(
+    () => buildChartPoints(state.status === 'ready' ? state.views : [], range, range.unit),
+    [range, state],
+  )
+
+  return (
+    <BklitCard
+      note={t('detail.activity_note')}
+      right={
+        <Pressable
+          accessibilityLabel={t('detail.open_full_analytics')}
+          hitSlop={8}
+          onPress={onOpenFullAnalytics}
+          style={({ pressed }) => [
+            styles.fullBtn,
+            { backgroundColor: colors.surfaceMuted, opacity: pressed ? 0.7 : 1 },
+          ]}
+        >
+          <Text style={[styles.fullBtnText, { color: colors.fg }]}>
+            {t('detail.full_analytics')}
+          </Text>
+          <ArrowUpRight color={colors.muted} size={13} strokeWidth={2.2} />
+        </Pressable>
+      }
+      title={t('detail.activity_title')}
+      variant="chart"
+    >
+      <View style={styles.controlsRow}>
+        <View style={styles.kpiRow}>
+          <KpiMetric
+            color={chartTheme.linePrimary}
+            label={t('analytics.visits')}
+            value={state.status === 'ready' ? state.counters.visits : undefined}
+          />
+          <KpiMetric
+            color={chartTheme.lineSecondary}
+            label={t('analytics.visitors')}
+            value={state.status === 'ready' ? state.counters.visitors : undefined}
+          />
+          {lifetimeVisits !== undefined ? (
+            <KpiMetric color={colors.muted} label={t('detail.all_time')} value={lifetimeVisits} />
+          ) : null}
+        </View>
+
+        <CompactSegmented
+          onChange={handleWindowChange}
+          options={SHORT_WINDOWS.map((key) => ({
+            value: `last${key}` as const,
+            label: t(`analytics.short.${key}`),
+          }))}
+          value={windowKey}
+        />
+      </View>
+
+      {state.status === 'loading' ? (
+        <View style={styles.chartSlot}>
+          <SkeletonBox height={INLINE_CHART_HEIGHT - 20} radius={12} width="100%" />
+        </View>
+      ) : state.status === 'error' ? (
+        <Pressable onPress={() => load()} style={styles.errorBox}>
+          <RotateCw color={colors.muted} size={16} strokeWidth={2} />
+          <Text style={[styles.errorText, { color: colors.muted }]}>
+            {t('detail.tap_to_retry', { message: state.message })}
+          </Text>
+        </Pressable>
+      ) : state.views.length === 0 ? (
+        <View style={styles.chartSlot}>
+          <Text style={[styles.errorText, { color: colors.muted }]}>
+            {t('analytics.dimension.no_data')}
+          </Text>
+        </View>
+      ) : (
+        <View style={[styles.chartReadyWrap, state.swapping && styles.swappingDim]}>
+          <VisitTrendChart data={points} unit={range.unit} height={INLINE_CHART_HEIGHT} />
+        </View>
+      )}
+    </BklitCard>
+  )
+})
+
+function KpiMetric({ color, label, value }: { color: string; label: string; value?: number }) {
+  const { colors } = useAppTheme()
+
+  return (
+    <View style={styles.kpiItem}>
+      <View style={styles.legendLabel}>
+        <View style={[styles.dot, { backgroundColor: color }]} />
+        <Text style={[styles.kpiLabel, { color: colors.muted }]}>{label}</Text>
+      </View>
+      <View style={styles.kpiValueSlot}>
+        {value === undefined ? (
+          <SkeletonBox height={20} width={44} />
+        ) : (
+          <CounterText color={colors.fg} fontSize={20} value={value} />
+        )}
+      </View>
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  fullBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 30,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: BKLIT_RADIUS.pill,
+  },
+  fullBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  controlsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 8,
+    paddingTop: 6,
+    paddingBottom: 4,
+  },
+  kpiRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    flexGrow: 1,
+  },
+  kpiItem: { gap: 2, minWidth: 54 },
+  kpiValueSlot: {
+    minHeight: 26,
+    justifyContent: 'center',
+  },
+  legendLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  kpiLabel: {
+    lineHeight: 13,
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  chartSlot: {
+    height: INLINE_CHART_HEIGHT,
+    paddingHorizontal: 8,
+    justifyContent: 'center',
+  },
+  chartReadyWrap: {
+    height: INLINE_CHART_HEIGHT,
+  },
+  swappingDim: {
+    opacity: 0.6,
+  },
+  errorBox: {
+    height: INLINE_CHART_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  errorText: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+})

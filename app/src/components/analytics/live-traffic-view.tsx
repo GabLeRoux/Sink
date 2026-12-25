@@ -1,0 +1,376 @@
+import * as Haptics from 'expo-haptics'
+import { Pause, Play, Radio, RotateCw, WifiOff } from 'lucide-react-native'
+import { useState } from 'react'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
+
+import { LiveGrid, LiveLine, LiveLineChart, LiveTooltip } from '@/components/charts'
+import {
+  BklitCard,
+  CompactSegmented,
+  EmptyState,
+  Hairline,
+  MONO_FONT,
+  SkeletonBox,
+} from '@/components/ui'
+import { type useLiveAnalytics, type LiveWindowPreset } from '@/lib/analytics/use-live-analytics'
+import type { LogEvent } from '@/lib/api/types'
+import { countryFlag, formatDimensionName, formatRelativeTime } from '@/lib/formatters'
+import { useI18n } from '@/lib/i18n/provider'
+import { useAdaptiveLayout } from '@/lib/theme/layout'
+import { useAppTheme } from '@/lib/theme/provider'
+import { BKLIT_RADIUS, BKLIT_SPACING } from '@/lib/theme/tokens'
+
+import { CounterText } from './chart-text'
+import { LiveAxisBridge, LiveLabels, type AxisState } from './live-labels'
+
+const LIVE_MARGIN = { top: 22, right: 16, bottom: 32, left: 36 }
+const WINDOW_OPTIONS: readonly { value: LiveWindowPreset; label: string }[] = [
+  { value: '15m', label: '15m' },
+  { value: '30m', label: '30m' },
+  { value: '1h', label: '1h' },
+]
+
+interface LiveTrafficViewProps {
+  live: ReturnType<typeof useLiveAnalytics>
+  onOpenLink: (slug: string) => void
+}
+
+export function LiveTrafficView({ live, onOpenLink }: LiveTrafficViewProps) {
+  const { colors, chartTheme } = useAppTheme()
+  const { t } = useI18n()
+  const [axis, setAxis] = useState<AxisState | null>(null)
+  const layout = useAdaptiveLayout()
+  if (live.state.phase === 'error') {
+    return (
+      <EmptyState
+        actionLabel={t('common.retry')}
+        description={live.state.message}
+        icon={<WifiOff color={colors.muted} size={22} strokeWidth={1.8} />}
+        onAction={live.refresh}
+        title={t('analytics.live_unavailable')}
+      />
+    )
+  }
+
+  const activity = live.state.phase === 'ready' ? live.state.activity : null
+
+  const pulseCard = (
+    <BklitCard
+      note={t('analytics.live_pulse_note', { window: live.windowPreset })}
+      title={t('analytics.live_pulse_title')}
+      variant="chart"
+    >
+      <View style={styles.kpiRow}>
+        <View style={styles.kpiItem}>
+          <Text style={[styles.kpiLabel, { color: colors.muted }]}>
+            {t('analytics.live_window_visits')}
+          </Text>
+          <CounterText color={colors.fg} value={live.series.totalVisits} />
+        </View>
+        <View style={styles.kpiItem}>
+          <Text style={[styles.kpiLabel, { color: colors.muted }]}>{t('analytics.visitors')}</Text>
+          <CounterText color={colors.fg} value={live.windowVisitors} />
+        </View>
+        <View style={styles.kpiItem}>
+          <Text style={[styles.kpiLabel, { color: colors.muted }]}>
+            {t('analytics.live_current_min')}
+          </Text>
+          <CounterText color={chartTheme.linePrimary} value={live.series.latestValue} />
+        </View>
+      </View>
+
+      {live.state.phase === 'loading' ? (
+        <View style={styles.chartSkeleton}>
+          <SkeletonBox height={196} radius={12} width="100%" />
+        </View>
+      ) : (
+        <View>
+          <LiveLineChart
+            data={live.series.points}
+            height={196}
+            margin={LIVE_MARGIN}
+            nowOffsetUnits={0.25}
+            numXTicks={4}
+            paused={live.paused || !live.active}
+            theme={chartTheme}
+            value={live.series.latestValue}
+            window={live.windowSeconds}
+          >
+            <LiveGrid allowDecimals={false} />
+            <LiveLine badge={false} pulse={!live.paused && live.active} />
+            <LiveTooltip showPanel={false} />
+            <LiveAxisBridge onChange={setAxis} />
+          </LiveLineChart>
+          {axis && <LiveLabels axis={axis} />}
+        </View>
+      )}
+    </BklitCard>
+  )
+
+  const eventsCard =
+    live.state.phase === 'loading' ? (
+      <BklitCard note={t('analytics.live_recent_note')} title={t('analytics.live_recent_title')}>
+        <View style={styles.eventsList}>
+          {[0, 1, 2, 3].map((i) => (
+            <View key={i}>
+              <View style={styles.eventRow}>
+                <SkeletonBox height={20} radius={4} width={26} />
+                <View style={styles.eventBody}>
+                  <SkeletonBox height={14} radius={5} width="45%" />
+                  <SkeletonBox height={12} radius={4} width="70%" />
+                </View>
+                <SkeletonBox height={12} radius={4} width={40} />
+              </View>
+              {i < 3 ? <Hairline insetLeft={54} /> : null}
+            </View>
+          ))}
+        </View>
+      </BklitCard>
+    ) : activity && activity.status !== 'unavailable' ? (
+      <BklitCard note={t('analytics.live_recent_note')} title={t('analytics.live_recent_title')}>
+        {activity.status === 'error' ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              void live.pullRefresh()
+            }}
+            style={styles.eventsErrorBanner}
+          >
+            <RotateCw color={colors.negative} size={14} strokeWidth={2.1} />
+            <Text style={[styles.eventsErrorText, { color: colors.negative }]}>
+              {t('analytics.events.error')}
+            </Text>
+          </Pressable>
+        ) : null}
+        {activity.status === 'ready' && activity.events.length === 0 ? (
+          <View style={styles.emptyEvents}>
+            <Radio color={colors.subtle} size={20} strokeWidth={1.8} />
+            <Text style={[styles.emptyEventsText, { color: colors.muted }]}>
+              {t('analytics.live_waiting', { window: live.windowPreset })}
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.eventsList}>
+            {activity.events.slice(0, 25).map((ev, idx, rows) => (
+              <View key={ev.id}>
+                <LiveEventRow event={ev} onPress={onOpenLink} />
+                {idx < rows.length - 1 ? <Hairline insetLeft={54} /> : null}
+              </View>
+            ))}
+          </View>
+        )}
+      </BklitCard>
+    ) : null
+
+  return (
+    <View style={styles.wrap}>
+      <View style={styles.controlBar}>
+        <View style={styles.statusGroup}>
+          <View
+            style={[
+              styles.liveDot,
+              {
+                backgroundColor: live.paused ? colors.subtle : colors.positive,
+              },
+            ]}
+          />
+          <Text numberOfLines={1} style={[styles.statusLabel, { color: colors.fg }]}>
+            {live.paused ? t('analytics.live_paused') : t('analytics.live_polling')}
+          </Text>
+        </View>
+
+        <View style={styles.controlRight}>
+          <CompactSegmented
+            onChange={live.setWindowPreset}
+            options={WINDOW_OPTIONS}
+            size="sm"
+            value={live.windowPreset}
+          />
+
+          <Pressable
+            accessibilityLabel={
+              live.paused ? t('analytics.live_resume_a11y') : t('analytics.live_pause_a11y')
+            }
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {})
+              live.togglePaused()
+            }}
+            style={({ pressed }) => [
+              styles.pauseBtn,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                opacity: pressed ? 0.72 : 1,
+              },
+            ]}
+          >
+            {live.paused ? (
+              <Play color={colors.fg} size={14} strokeWidth={2.2} />
+            ) : (
+              <Pause color={colors.fg} size={14} strokeWidth={2.2} />
+            )}
+          </Pressable>
+        </View>
+      </View>
+
+      {layout.isRegularWidth && eventsCard !== null ? (
+        <View style={[styles.twoColRow, { gap: layout.foldGap }]}>
+          <View style={styles.flex1}>{pulseCard}</View>
+          <View style={styles.flex1}>{eventsCard}</View>
+        </View>
+      ) : (
+        <>
+          {pulseCard}
+          {eventsCard}
+        </>
+      )}
+    </View>
+  )
+}
+
+function LiveEventRow({ event, onPress }: { event: LogEvent; onPress: (slug: string) => void }) {
+  const { colors } = useAppTheme()
+  const { t } = useI18n()
+  const location = [event.city, event.country ? formatDimensionName(event.country, 'country') : '']
+    .filter(Boolean)
+    .join(', ')
+  const client = [event.browser, event.os].filter(Boolean).join(' · ')
+  const refLabel = formatDimensionName(event.referer ?? '', 'referer')
+  const detailLine = [location || t('common.unknown'), refLabel, client].filter(Boolean).join(' · ')
+
+  return (
+    <Pressable
+      disabled={!event.slug}
+      onPress={() => {
+        if (event.slug) onPress(event.slug)
+      }}
+      style={({ pressed }) => [
+        styles.eventRow,
+        {
+          backgroundColor: pressed ? colors.surfacePressed : 'transparent',
+        },
+      ]}
+    >
+      <Text style={styles.flag}>{event.country ? countryFlag(event.country) : '🌐'}</Text>
+
+      <View style={styles.eventBody}>
+        <Text
+          ellipsizeMode="middle"
+          numberOfLines={1}
+          style={[styles.eventSlug, { color: colors.fg }]}
+        >
+          {event.slug ? `/${event.slug}` : '/'}
+        </Text>
+        <Text numberOfLines={1} style={[styles.eventMeta, { color: colors.muted }]}>
+          {detailLine}
+        </Text>
+      </View>
+
+      <Text style={[styles.eventTime, { color: colors.subtle }]}>
+        {event.timestamp > 0 ? formatRelativeTime(event.timestamp) : t('analytics.live_now')}
+      </Text>
+    </Pressable>
+  )
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: BKLIT_SPACING.cardGap },
+  twoColRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  flex1: { flex: 1 },
+  controlBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  statusGroup: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  liveDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  statusLabel: { flexShrink: 1, fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  controlRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  pauseBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: BKLIT_RADIUS.chip,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kpiRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 8,
+    paddingTop: 4,
+    paddingBottom: 6,
+    gap: 12,
+  },
+  kpiItem: { flex: 1, gap: 2 },
+  kpiLabel: { fontVariant: ['tabular-nums'], fontSize: 11, fontWeight: '500' },
+  chartSkeleton: {
+    height: 196,
+    justifyContent: 'center',
+  },
+  emptyEvents: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 32,
+    gap: 8,
+  },
+  emptyEventsText: {
+    fontSize: 13,
+  },
+  eventsErrorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: BKLIT_SPACING.cardPad,
+    paddingVertical: 10,
+  },
+  eventsErrorText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  eventsList: { paddingBottom: 4 },
+  eventRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: BKLIT_SPACING.cardPad,
+    paddingVertical: 11,
+    minHeight: 60,
+  },
+  flag: {
+    fontSize: 18,
+    width: 26,
+    textAlign: 'center',
+  },
+  eventBody: {
+    flex: 1,
+    gap: 2,
+  },
+  eventSlug: {
+    fontFamily: MONO_FONT,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  eventMeta: {
+    fontSize: 12,
+  },
+  eventTime: {
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+})

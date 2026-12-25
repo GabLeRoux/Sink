@@ -1,0 +1,57 @@
+{
+  "layouts": {
+    "footer": {
+      "social": {
+        "email": "Email",
+        "telegram": "Telegram",
+        "blog": "Blog",
+        "twitter": "Twitter",
+        "mastodon": "Mastodon",
+        "github": "GitHub"
+      }
+    },
+    "header": {
+      "select_language": "Pilih Bahasa",
+      "toggle_menu_aria_label": "Buka atau tutup menu"
+    },
+    "links": {
+      "documentation": "Dokumentasi",
+      "api_reference": "Referensi API",
+      "documentation_aria_label": "Buka dokumentasi Sink (terbuka di tab baru)",
+      "resources_aria_label": "Sumber daya",
+      "skip_to_content": "Lompat ke konten utama",
+      "home_aria_label": "Beranda",
+      "github_aria_label": "Sink di GitHub"
+    }
+  },
+  "nav": {
+    "links": "Tautan",
+    "analysis": "Analisis",
+    "realtime": "Real-time",
+    "check": "Check",
+    "migrate": "Impor/Ekspor"
+  },
+  "sidebar": {
+    "subtitle": "Pemendek Tautan",
+    "management": "Pengelolaan tautan",
+    "analytics": "Analitik",
+    "maintenance": "Pemeliharaan",
+    "import": "Impor",
+    "export": "Ekspor",
+    "coffee": "Traktir Kopi",
+    "github": "GitHub",
+    "releases": "Rilis",
+    "stars": "Bintang",
+    "update": "Versi baru {version} tersedia (saat ini: {current})",
+    "pair": {
+      "action": "Hubungkan aplikasi seluler",
+      "title": "Hubungkan aplikasi seluler",
+      "description": "Pindai kode QR ini di aplikasi seluler Sink untuk terhubung secara otomatis.",
+      "warning_title": "Berisi Site Token Anda",
+      "warning_description": "Siapa pun yang memiliki kode QR ini dapat mengelola tautan di instans ini. Pindai hanya di perangkat Anda sendiri.",
+      "qr_label": "Kode QR pemasangan aplikasi seluler",
+      "copy_uri": "Salin tautan pemasangan",
+      "copied": "Tautan pemasangan disalin"
+    }
+  }
+}
